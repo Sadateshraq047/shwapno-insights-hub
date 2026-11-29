@@ -142,6 +142,9 @@
   }
   .frame iframe{position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--surface-2);}
   .frame:fullscreen{aspect-ratio:auto; background:var(--paper);}
+  .frame.tall{aspect-ratio:auto; height:85vh; min-height:640px;}   /* web dashboard: scrolls inside the frame */
+  .frame.tall:fullscreen{height:100%;}
+  #dashboards .wrap{max-width:1440px;}
   .frame .loading{
     position:absolute; inset:0; display:grid; place-items:center;
     font-family:"IBM Plex Mono",monospace; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-soft);
@@ -304,10 +307,11 @@ var DASHBOARDS = [
   {
     id: "business-performance",
     title: "Business Performance",
-    desc: "Sales, footfall, basket size and gross profit against the same days last year, by division, category head and outlet.",
+    desc: "Sales, footfall, basket size and gross profit against the mapped same days last year and last month, by division, category head, category and outlet.",
     tags: ["Sale growth", "Footfall", "Basket size", "GP% & GPV", "Same store / New store"],
-    hint: "Use the filters on the report to narrow by article, category division, category 3, outlet code and own / franchise. All Store, Same Store and New Store buttons sit at the top right.",
-    embed: "https://app.powerbi.com/view?r=eyJrIjoiYTAxMTAyNjEtYjlkOS00MzgwLTg5YTgtMTY2MWM5ODhjNWEyIiwidCI6IjNjZDA3OTg4LTUyNjMtNDA2NC1hZDU1LWU5NTZhYjNkZDExNyIsImMiOjEwfQ%3D%3D"
+    hint: "Choose a month. Then filter by date, head, category division, category 3, outlet code, own / franchise and same / new store. The two buttons at the top switch between last year and last month. The All months button returns to the month list.",
+    tall: true,
+    embed: "https://sadateshraq047.github.io/Business-performances/"
   },
   {
     id: "dashboard-two",
@@ -376,7 +380,7 @@ var DASHBOARDS = [
     p.appendChild(head);
 
     if (d.embed){
-      frame = el("div", "frame");
+      frame = el("div", d.tall ? "frame tall" : "frame");
       frame.appendChild(el("div", "loading", "Loading dashboard…"));
       var f = document.createElement("iframe");
       f.title = d.title;
