@@ -230,7 +230,7 @@ function renderHow(){
   +'<h4>Which rows are listed, and in what order</h4>'
   +'<table><tr><th>Sheet</th><th>Master category</th><th>Report threshold</th></tr>'+pk+'</table><ul>'
   +'<li>Each sheet lists the rows above its threshold, but never fewer than the top <b>'+nf(mr)+'</b> rows by stock days, so you can lower a threshold on the page and still see more rows. The threshold boxes on the page are editable and also change the Excel reports.</li>'
-  +'<li>The table opens with the <b>biggest Current stock in system first</b>, and both Excel reports always list the biggest stock first. Click a column heading to sort the table another way.</li></ul>'
+  +'<li>The table opens on the <b>All</b> tab, which shows all five master categories together with a Master category column (each keeps its own report threshold); the CG, LC, PC, FP and GM &amp; Lifestyle tabs show one master category each. The table opens with the <b>biggest Current stock in system first</b>, and both Excel reports always list the biggest stock first. Click a column heading to sort the table another way.</li></ul>'
   +'<h4>Excel downloads</h4><ul>'
   +'<li>The two buttons build <b>DOS Report - By Category-Outlet.xlsx</b> and <b>DOS Report - By Article-Outlet.xlsx</b> in your browser from the filters you chose (Division, District, Zone, Outlet, Category, search). All five sheets are included, with a <b>Sale Days</b> column at the end.</li>'
   +'<li>The summary lines at the top of each sheet show the sale date range with its days, the stock snapshot date, the threshold and the stock bar. When filters are on, a "Filters" line is added.</li></ul>'
@@ -251,7 +251,7 @@ const has = (set,v) => set.size===0 || set.has(v);
 const uniq = a => [...new Set(a)].sort((x,y)=>x.localeCompare(y));
 
 let META, SH=[], OUT=[], ART=[], CATS=[], CATL=[], DEFTH={};
-const S = {level:"cat", sheet:"CG", f:{region:new Set(),district:new Set(),zone:new Set(),outlet:new Set(),cat:new Set(),q:[]}, th:{}, sort:{key:"s",dir:-1}, page:0};
+const S = {level:"cat", sheet:"ALL", f:{region:new Set(),district:new Set(),zone:new Set(),outlet:new Set(),cat:new Set(),q:[]}, th:{}, sort:{key:"s",dir:-1}, page:0};
 const DATA = {}, LOAD = {}, ROWC = {}, SORTC = {};
 const PAGE = 100;
 
@@ -263,6 +263,17 @@ async function getJSON(u){
 }
 function loadSheet(lv,key){
   const k=lv+"|"+key;
+  if(key==="ALL"){                                         // every master category in one list: the five sheets joined, with m = the sheet of each row
+    if(!LOAD[k]) LOAD[k] = Promise.all(SH.map(s=>loadSheet(lv,s.key))).then(ds=>{
+      const N=ds.reduce((a,d)=>a+d.o.length,0), second=lv==="art"?"a":"c";
+      const join=(T,f)=>{ const out=new T(N); let p=0; ds.forEach(d=>{ out.set(d[f],p); p+=d[f].length; }); return out; };
+      const D={o:join(Int32Array,"o"), n:join(Int32Array,"n"), q:join(Float64Array,"q"), s:join(Float64Array,"s"), d:join(Float64Array,"d"), m:new Uint8Array(N)};
+      D[second]=join(Int32Array,second);
+      let p=0; ds.forEach((d,i)=>{ D.m.fill(i,p,p+d.o.length); p+=d.o.length; });
+      DATA[k]=D; return D;
+    });
+    return LOAD[k];
+  }
   if(!LOAD[k]) LOAD[k] = getJSON("data/"+META.files[lv+"_"+key]).then(j=>{
     const D = {o:Int32Array.from(j.o), n:Int32Array.from(j.n), q:Float64Array.from(j.q), s:Float64Array.from(j.s), d:Float64Array.from(j.d,v=>v==null?Infinity:v)};
     if(lv==="art") D.a=Int32Array.from(j.a); else D.c=Int32Array.from(j.c);
@@ -290,7 +301,7 @@ async function init(){
   $("#updatedTxt").textContent = META.demo ? "Demo data" : "Data built "+META.generated;
   $("#levels").innerHTML = Object.keys(LV).map(k=>'<button type="button" class="chip" aria-pressed="'+(k===S.level)+'" data-l="'+k+'">'+LV[k].label+'</button>').join("");
   $("#levels").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(b) setLevel(b.dataset.l); });
-  $("#tabs").innerHTML = SH.map(s=>'<button class="tab" role="tab" data-k="'+s.key+'" aria-selected="'+(s.key===S.sheet)+'">'+esc(s.name)+'<small></small></button>').join("");
+  $("#tabs").innerHTML = [{key:"ALL",name:"All"}].concat(SH).map(s=>'<button class="tab" role="tab" data-k="'+s.key+'" aria-selected="'+(s.key===S.sheet)+'">'+esc(s.name)+'<small></small></button>').join("");
   $("#tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(b){ S.sheet=b.dataset.k; S.page=0; paint(); } });
   buildMS(); syncFilters();
   let tm; $("#fQ").addEventListener("input",e=>{ clearTimeout(tm); tm=setTimeout(()=>{ S.f.q=terms(e.target.value); S.page=0; paint(); },250); });
@@ -370,16 +381,18 @@ function masks(){
   return {om,cm};
 }
 const thr = key => { const v=Number(S.th[key]); return v>0 ? v : 0; };
-function sigOf(lv,key){ const f=S.f; return [lv,key,thr(key),[...f.region],[...f.district],[...f.zone],[...f.outlet],[...f.cat],f.q.join("|")].map(x=>Array.isArray(x)?x.join(","):x).join("#"); }
+const thrSig = key => key==="ALL" ? SH.map(s=>thr(s.key)).join("/") : thr(key);
+function sigOf(lv,key){ const f=S.f; return [lv,key,thrSig(key),[...f.region],[...f.district],[...f.zone],[...f.outlet],[...f.cat],f.q.join("|")].map(x=>Array.isArray(x)?x.join(","):x).join("#"); }
 function rowsFor(lv,key){
   const D=DATA[lv+"|"+key]; if(!D) return null;
   const sig=sigOf(lv,key), ck=lv+"|"+key; if(ROWC[ck]&&ROWC[ck].sig===sig) return ROWC[ck].idx;
-  const {om,cm}=masks(), T=S.f.q, th=thr(key), n=D.o.length, out=new Int32Array(n); let m=0;
+  const {om,cm}=masks(), T=S.f.q, th=thr(key), n=D.o.length, out=new Int32Array(n), THS=key==="ALL"?SH.map(s=>thr(s.key)):null; let m=0;
   for(let i=0;i<n;i++){
     if(!om[D.o[i]]) continue;
     const ci = lv==="art" ? ART[D.a[i]].ci : D.c[i];
     if(ci>=0 && !cm[ci]) continue;
-    if(th>0 && D.d[i]<=th) continue;                       // Infinity is always above a threshold
+    const t=THS?THS[D.m[i]]:th;
+    if(t>0 && D.d[i]<=t) continue;                         // Infinity is always above a threshold
     if(T.length){ const s = lv==="art" ? ART[D.a[i]].s : CATL[ci]; let ok=false; for(const t of T) if(s.includes(t)){ ok=true; break; } if(!ok) continue; }
     out[m++]=i;
   }
@@ -390,38 +403,45 @@ function byStock(D,idx){ return Int32Array.from(idx).sort((x,y)=>D.s[y]-D.s[x]);
 function sortedIdx(lv,key,idx){
   const D=DATA[lv+"|"+key], sk=S.sort.key, dir=S.sort.dir;
   const ck=lv+"|"+key+"|"+sk+"|"+dir, ent=SORTC[ck]; if(ent&&ent.src===idx) return ent.out;
-  const g = {o:i=>OUT[D.o[i]].code, a:i=>ART[D.a[i]].n, c:i=>CATL[lv==="art"?ART[D.a[i]].ci:D.c[i]]||"", q:i=>D.q[i], s:i=>D.s[i], d:i=>D.d[i], n:i=>D.n[i]}[sk];
+  const g = {o:i=>OUT[D.o[i]].code, a:i=>ART[D.a[i]].n, c:i=>CATL[lv==="art"?ART[D.a[i]].ci:D.c[i]]||"", m:i=>D.m?D.m[i]:0, q:i=>D.q[i], s:i=>D.s[i], d:i=>D.d[i], n:i=>D.n[i]}[sk];
   const arr=Array.from(idx), keyv=new Map(); arr.forEach(i=>keyv.set(i,g(i)));
   arr.sort((x,y)=>{ const a=keyv.get(x), b=keyv.get(y); return a===b ? 0 : (a<b ? -1 : 1)*dir; });
   const out=Int32Array.from(arr); SORTC[ck]={src:idx,out}; return out;
 }
 
 /* ---------- drawing ---------- */
-function sheetInfo(key){ return SH.find(s=>s.key===key); }
+function sheetInfo(key){
+  if(key!=="ALL") return SH.find(s=>s.key===key);
+  const sum=f=>SH.reduce((a,s)=>a+(s[f]||0),0);
+  return {key:"ALL",name:"All",title:"All master categories",threshold:0,art_total:sum("art_total"),art_kept:sum("art_kept"),cat_total:sum("cat_total"),cat_kept:sum("cat_kept")};
+}
 function paint(){
   const lv=S.level, key=S.sheet, D=DATA[lv+"|"+key], info=sheetInfo(key);
   document.querySelectorAll("#tabs .tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.k===key));
   tabCounts();
-  $("#tabHelp").textContent = info.title+" · "+LV[lv].full+" · "+(DEFTH[key]>0 ? "the report lists rows with Current Stock Day above "+DEFTH[key]+"." : "the report lists every row, highest stock days first.");
+  const isAll=key==="ALL";
+  $("#tabHelp").textContent = isAll ? info.title+" · "+LV[lv].full+" · all five master categories together; each keeps its own report threshold ("+SH.map(s=>s.name+" "+(thr(s.key)>0?"above "+thr(s.key):"every row")).join(", ")+")." : info.title+" · "+LV[lv].full+" · "+(DEFTH[key]>0 ? "the report lists rows with Current Stock Day above "+DEFTH[key]+"." : "the report lists every row, highest stock days first.");
   if(!D){ $("#app").innerHTML='<div class="loading">Loading data…</div>'; loadSheet(lv,key).then(()=>{ if(S.level===lv&&S.sheet===key) paint(); }); return; }
   const idx=rowsFor(lv,key), n=idx.length;
   let sq=0, ss=0, inf=0; for(let j=0;j<n;j++){ const i=idx[j]; sq+=D.q[i]; ss+=D.s[i]; if(D.d[i]===Infinity) inf++; }
   const art=lv==="art", pages=Math.max(1,Math.ceil(n/PAGE)); if(S.page>=pages) S.page=pages-1;
-  const order=sortedIdx(lv,key,idx), from=S.page*PAGE, to=Math.min(n,from+PAGE), th=thr(key);
+  const order=sortedIdx(lv,key,idx), from=S.page*PAGE, to=Math.min(n,from+PAGE), th=isAll?0:thr(key);
   const ar=k=>S.sort.key===k ? '<span class="ar">'+(S.sort.dir<0?"▼":"▲")+'</span>' : "";
   let rows="";
   for(let j=from;j<to;j++){
     const i=order[j], o=OUT[D.o[i]], d=D.d[i], cat=art?(ART[D.a[i]].ci>=0?CATS[ART[D.a[i]].ci]:"Unknown"):CATS[D.c[i]];
-    const band = d===Infinity||d>=365 ? "vh" : d>=180 ? "h" : (th>0 ? (d>th?"m":"n") : "m");
+    const thRow = isAll ? thr(SH[D.m[i]].key) : th;
+    const band = d===Infinity||d>=365 ? "vh" : d>=180 ? "h" : (thRow>0 ? (d>thRow?"m":"n") : "m");
     const dayCell = d===Infinity ? '<span class="inf">Infinity</span>' : '<span class="day"><span class="tr"><b style="width:'+Math.min(100,d/365*100).toFixed(0)+'%"></b></span>'+nf1(d)+'</span>';
     rows += '<tr class="sv-'+band+'"><td class="s1">'+esc(o.code)+'<span class="small">'+esc(o.name)+'</span></td>'
       + (art ? '<td class="s2">'+esc(ART[D.a[i]].no)+'<span class="small">'+esc(ART[D.a[i]].name)+'</span></td>' : "")
+      + (isAll ? '<td class="wrapc">'+esc(SH[D.m[i]].title)+'</td>' : "")
       + '<td class="wrapc">'+esc(cat)+'</td><td class="r">'+nf1(D.q[i])+'</td><td class="r">'+nf1(D.s[i])+'</td><td class="r dayc">'+dayCell+'</td><td class="r">'+D.n[i]+'</td></tr>';
   }
-  const head='<tr><th class="s1" data-k="o">Outlet'+ar("o")+'</th>'+(art?'<th class="s2" data-k="a">Article'+ar("a")+'</th>':"")
+  const head='<tr><th class="s1" data-k="o">Outlet'+ar("o")+'</th>'+(art?'<th class="s2" data-k="a">Article'+ar("a")+'</th>':"")+(isAll?'<th data-k="m">Master category'+ar("m")+'</th>':"")
     +'<th data-k="c">'+(art?"Cat 3":"Category (Cat 3)")+ar("c")+'</th><th class="r" data-k="q">Total sales qty'+ar("q")+'</th><th class="r" data-k="s">Current stock in system'+ar("s")+'</th><th class="r" data-k="d">Current stock day'+ar("d")+'</th><th class="r" data-k="n" title="Days from the first day with stock (or first sale, if earlier) in the period up to the closing day, both counted.">Sale days'+ar("n")+'</th></tr>';
   const kept=info[lv+"_kept"], total=info[lv+"_total"];
-  const lowest = D.d.length ? D.d[D.d.length-1] : 0;
+  const lowest = (!isAll && D.d.length) ? D.d[D.d.length-1] : 0;
   $("#app").innerHTML =
     '<div class="kpis">'
     +'<div class="kpi"><div class="k">Rows listed</div><div class="v">'+nf(n)+'</div><div class="s">'+esc(info.title)+' · '+LV[lv].full+'</div></div>'
@@ -434,7 +454,8 @@ function paint(){
     +'<div class="sevleg"><span><i style="background:var(--sev-vh)"></i>Very high <em>365 days or more, or no sales</em></span><span><i style="background:var(--sev-h)"></i>High <em>180 – 365 days</em></span><span><i style="background:var(--sev-m)"></i>Elevated <em>above the threshold, under 180</em></span></div>'
     +(n ? '<div class="scroll"><table><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div>' : '<div class="empty">No rows match these filters.</div>')
     +'<div class="pager"><button class="btn" id="pPrev" '+(S.page?"":"disabled")+'>Previous</button><span>Rows '+(n?nf(from+1):0)+'–'+nf(to)+' of '+nf(n)+'</span><button class="btn" id="pNext" '+(to<n?"":"disabled")+'>Next</button></div>'
-    +'<p class="note">This dashboard holds '+nf(kept)+' of the '+nf(total)+' rows of this sheet, down to '+nf1(lowest===Infinity?0:lowest)+' days'+(info.threshold?" (the report threshold is "+info.threshold+")":"")+'. A lower threshold than that shows no extra rows.</p></div>';
+    +(isAll ? '<p class="note">This list holds '+nf(kept)+' of the '+nf(total)+' rows of all five master categories. The Excel reports always have one sheet per master category.</p></div>'
+      : '<p class="note">This dashboard holds '+nf(kept)+' of the '+nf(total)+' rows of this sheet, down to '+nf1(lowest===Infinity?0:lowest)+' days'+(info.threshold?" (the report threshold is "+info.threshold+")":"")+'. A lower threshold than that shows no extra rows.</p></div>');
   $("#app").querySelectorAll("th[data-k]").forEach(h=>h.addEventListener("click",()=>{ const k=h.dataset.k; S.sort = S.sort.key===k ? {key:k,dir:-S.sort.dir} : {key:k,dir:(k==="d"||k==="q"||k==="s"||k==="n")?-1:1}; S.page=0; paint(); }));
   const pp=$("#pPrev"), pn=$("#pNext"); pp.addEventListener("click",()=>{ S.page--; paint(); $("#app").scrollIntoView({block:"nearest"}); }); pn.addEventListener("click",()=>{ S.page++; paint(); });
   let tm; $("#app").querySelectorAll(".thf input").forEach(inp=>inp.addEventListener("input",()=>{ clearTimeout(tm); tm=setTimeout(()=>{ S.th[inp.dataset.k]=Math.max(0,Number(inp.value)||0); S.page=0; const id=inp.id; paint(); const e=document.getElementById(id); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },450); }));
