@@ -118,7 +118,13 @@ td.dayc{background:color-mix(in srgb,var(--sev) 26%,var(--surface))!important;fo
 .empty{color:var(--ink-mute);padding:22px 4px;text-align:center}
 details.how{margin:2px 0 14px;font-size:12.5px;color:var(--ink-soft)}
 details.how summary{cursor:pointer;font-weight:600}
-details.how p{margin:6px 0;max-width:115ch}
+details.how p,details.how li{margin:6px 0;max-width:115ch}
+details.how h4{margin:14px 0 2px;font-size:13px;color:var(--ink)}
+details.how ul{margin:4px 0;padding-left:20px}
+details.how code{font-family:'IBM Plex Mono',monospace;font-size:11.5px}
+details.how table{border-collapse:collapse;margin:6px 0}
+details.how td,details.how th{border:1px solid var(--line,#d5dbe8);padding:3px 10px;text-align:left;font-weight:400}
+details.how th{font-weight:600}
 footer{padding:12px 0 34px;color:var(--ink-mute);font-size:12px}
 .loading{padding:40px 0;text-align:center;color:var(--ink-soft)}
 .err{background:#fde9e1;color:#a2401a;border-radius:6px;border:1px solid #e8643a;padding:12px 14px;margin:16px 0}
@@ -185,12 +191,8 @@ footer{padding:12px 0 34px;color:var(--ink-mute);font-size:12px}
   <p class="tabhelp" id="tabHelp"></p>
   <div id="app"><div class="loading">Loading data…</div></div>
   <details class="how">
-    <summary>How the numbers are worked out</summary>
-    <p><b>Total sales qty</b> is what the outlet sold in the sales period (the last two months up to the closing date). <b>Current stock in system</b> is the stock on the closing date.</p>
-    <p><b>Sale days</b> is the number of days the article has been on sale in the period: from the day it first had stock (or first sold, if earlier) up to the closing date, both counted. An article that already had stock on the first day of the period gets the whole period. Example: stock arrived 30 days before the closing date and only 1 piece sold gives 30 days and 1 piece, so the average is 1 ÷ 30 per day. The sales period is the last two months up to the closing date; the page header shows its dates and number of days.</p>
-    <p><b>New stock is left out.</b> When an article's stock first arrived in the last 7 days (it had no stock before), it has not had time to sell, so it is not listed and not counted in the subcategory totals. The number of days is set by <code>new_stock_days</code> in <code>build_dos_data.py</code>.</p>
-    <p><b>Current stock day</b> = stock in system ÷ average daily sales. Average daily sales = sales qty ÷ Sale days; for the subcategory level, Sale days starts from the earliest stock or sale day of that subcategory in the outlet. With no sales the result is Infinity.</p>
-    <p>Each report sheet lists the rows above its threshold (CG above 120 days, LC above 15 days, the others every row). The table and both Excel reports always list the biggest Current Stock in System first (click a column heading to sort the table another way). The dashboard keeps at least the top 50,000 rows of each category, so you can lower a threshold and still see more rows.</p>
+    <summary>How the numbers are worked out, and all the settings</summary>
+    <div id="howBody"><p>Loading…</p></div>
   </details>
   <footer id="foot"></footer>
 </main>
@@ -205,6 +207,41 @@ const LV = {
 };
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const $ = s => document.querySelector(s);
+function renderHow(){
+  const m=META, wm=m.window_months||2, nd=m.new_days||0, pm=(m.new_prev_max==null?10:m.new_prev_max), ms=m.min_stock||0, mr=m.min_rows||50000;
+  const pk=(m.sheets||[]).map(s=>"<tr><td>"+s.name+"</td><td>"+s.title+"</td><td>"+(s.threshold>0?"Current Stock Day above "+s.threshold:"none (every row)")+"</td></tr>").join("");
+  $("#howBody").innerHTML =
+  '<h4>Dates</h4><ul>'
+  +'<li><b>Closing date</b> = the latest date in the data: the earlier of the last stock date and the last sales (billing) date. Now: <b>'+ddy(m.closing)+'</b>.</li>'
+  +'<li><b>Sales period</b> = the last '+wm+' months up to the closing date. Now: <b>'+ddy(m.start)+' to '+ddy(m.closing)+' ('+m.days+' days)</b>. It moves forward every time the data is updated.</li>'
+  +'<li><b>Stock</b> = the stock on the closing date.</li></ul>'
+  +'<h4>The columns</h4><ul>'
+  +'<li><b>Total sales qty</b> = units sold in the sales period.</li>'
+  +'<li><b>Current stock in system</b> = stock on the closing date.</li>'
+  +'<li><b>Sale days</b> = days the article has been on sale in the period: from the day it first had stock (or first sold, if earlier) up to the closing date, both days counted. An article that already had stock on the first day of the period gets the whole period ('+m.days+' days). It is not a count of days with a sale. Example: stock arrived 30 days before the closing date and only 1 piece sold gives 30 days and 1 piece.</li>'
+  +'<li><b>Average daily sales</b> = Total sales qty ÷ Sale days. (The example above: 1 ÷ 30 per day.)</li>'
+  +'<li><b>Current stock day</b> = Current stock in system ÷ Average daily sales, that is, how many days the stock lasts at the recent selling speed. With no sales the result is <b>Infinity</b>.</li>'
+  +'<li><b>Subcategory</b> level (Outlet–Subcategory) uses the DimArticle column <b>Cat 3</b>. It adds up all articles of that subcategory in the outlet, and its Sale days start from the earliest stock or sale day of any of them.</li></ul>'
+  +'<h4>What is left out</h4><ul>'
+  +(ms>0?'<li><b>Stock bar:</b> only rows with <b>more than '+ms+'</b> in stock are listed (exactly '+ms+' is left out). Stock of 1, 2, 3 is often unnoticed or unsaleable and would only fill the report with Infinity rows. At the subcategory level the sales and stock of those small articles still count in the totals; only the row listing changes.</li>':'<li><b>Stock bar:</b> off. Every row with stock is listed.</li>')
+  +(nd>0?'<li><b>New stock is left out:</b> an outlet-article that got stock in the last <b>'+nd+' days</b> while it had <b>'+pm+' or less</b> in stock '+nd+' days ago (zero included) has not had time to sell. It is not listed and not counted in the subcategory totals. An article that had more than '+pm+' before stays, even if it was topped up.</li>':'<li><b>New stock:</b> not excluded.</li>')
+  +'<li>Outlets that are not in the outlet list and articles that are not in the article list (DimOutlet, DimArticle) are left out.</li>'
+  +'<li>The article level lists only outlet-articles that hold stock on the closing date. Their sales in the period are shown next to the stock.</li></ul>'
+  +'<h4>Which rows are listed, and in what order</h4>'
+  +'<table><tr><th>Sheet</th><th>Master category</th><th>Report threshold</th></tr>'+pk+'</table><ul>'
+  +'<li>Each sheet lists the rows above its threshold, but never fewer than the top <b>'+nf(mr)+'</b> rows by stock days, so you can lower a threshold on the page and still see more rows. The threshold boxes on the page are editable and also change the Excel reports.</li>'
+  +'<li>The table opens with the <b>biggest Current stock in system first</b>, and both Excel reports always list the biggest stock first. Click a column heading to sort the table another way.</li></ul>'
+  +'<h4>Excel downloads</h4><ul>'
+  +'<li>The two buttons build <b>DOS Report - By Category-Outlet.xlsx</b> and <b>DOS Report - By Article-Outlet.xlsx</b> in your browser from the filters you chose (Division, District, Zone, Outlet, Category, search). All five sheets are included, with a <b>Sale Days</b> column at the end.</li>'
+  +'<li>The summary lines at the top of each sheet show the sale date range with its days, the stock snapshot date, the threshold and the stock bar. When filters are on, a "Filters" line is added.</li></ul>'
+  +'<h4>Settings (change them, then run update_dashboard.bat)</h4>'
+  +'<p>All of these are at the top of <code>build_dos_data.py</code> in the DOSDash folder:</p><ul>'
+  +'<li><code>window_months</code> = '+wm+' (length of the sales period)</li>'
+  +'<li><code>new_stock_days</code> = '+nd+' and <code>new_stock_prev_max</code> = '+pm+' (the new-stock rule; 0 turns it off)</li>'
+  +'<li><code>min_stock</code> = '+ms+' (the stock bar; 0 turns it off)</li>'
+  +'<li><code>min_rows_per_sheet</code> = '+nf(mr)+' and the thresholds in the SHEETS list (CG 120, LC 15)</li>'
+  +'<li><code>category_column</code> = Cat 3 (the subcategory column)</li></ul>';
+}
 const nf = n => Math.round(n).toLocaleString("en-US");
 const nf1 = n => n.toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -248,6 +285,7 @@ async function init(){
   ART.forEach(a=>{ a.n=Number(a.no)||0; a.s=(a.no+" "+a.name).toLowerCase(); });
   $("#demoBar").hidden = !META.demo;
   $("#closingTxt").textContent = "Closing "+ddy(META.closing)+" · locked";
+  renderHow();
   $("#periodTxt").textContent = "Sales data: "+dd(META.start)+" – "+dd(META.closing)+" · "+META.days+" days";
   $("#updatedTxt").textContent = META.demo ? "Demo data" : "Data built "+META.generated;
   $("#levels").innerHTML = Object.keys(LV).map(k=>'<button type="button" class="chip" aria-pressed="'+(k===S.level)+'" data-l="'+k+'">'+LV[k].label+'</button>').join("");
@@ -420,8 +458,8 @@ function buildSpec(lv){
     const D=DATA[lv+"|"+s.key], idx=byStock(D,rowsFor(lv,s.key)), th=thr(s.key);
     return {
       name:s.name, headerRow: art?10:9,
-      summary:["Summary","Outlet-High Stock Days Incident","Level: "+LV[lv].full,"Category: "+s.title,"Sale Date Range: "+dd(META.start)+" - "+dd(META.closing)+" ("+META.days+" days)","Stock Snapshot: Closing stock as of "+dd(META.closing)+(META.new_days ? " (stock received in the last "+META.new_days+" days is left out)" : ""),
-               th>0 ? "Threshold: Current Stock Day > "+th : "Threshold: None (all rows included)"],
+      summary:["Summary","Outlet-High Stock Days Incident","Level: "+LV[lv].full,"Category: "+s.title,"Sale Date Range: "+dd(META.start)+" - "+dd(META.closing)+" ("+META.days+" days)","Stock Snapshot: Closing stock as of "+dd(META.closing)+(META.new_days ? " (stock received in the last "+META.new_days+" days is left out when it had "+(META.new_prev_max==null?10:META.new_prev_max)+" or less before)" : ""),
+               (th>0 ? "Threshold: Current Stock Day > "+th : "Threshold: None (all rows included)")+((META.min_stock||0)>0 ? " | Stock bar: more than "+META.min_stock+" in stock" : "")],
       note,
       headers: art ? ["OutletName","OutletCode","ArticleNo","ArticleName","Cat 3","Total Sales Qty","Current Stock in System","Current Stock Day","Sale Days"] : ["OutletName","OutletCode","Cat 3","Total Sales Qty","Current Stock in System","Current Stock Day","Sale Days"],
       kinds: art ? ["s","s","n","s","s","f","f","f","n"] : ["s","s","s","f","f","f","n"],
