@@ -239,7 +239,7 @@ function renderHow(){
   +'<li><code>window_months</code> = '+wm+' (length of the sales period)</li>'
   +'<li><code>new_stock_days</code> = '+nd+' and <code>new_stock_prev_max</code> = '+pm+' (the new-stock rule; 0 turns it off)</li>'
   +'<li><code>min_stock</code> = '+ms+' (the stock bar; 0 turns it off)</li>'
-  +'<li><code>min_rows_per_sheet</code> = '+nf(mr)+' and the thresholds in the SHEETS list (CG 120, LC 15)</li>'
+  +'<li><code>min_rows_per_sheet</code> = '+nf(mr)+' and the thresholds in the SHEETS list ('+SH.map(s=>s.name+' '+(s.threshold>0?s.threshold:'none')).join(', ')+')</li>'
   +'<li><code>category_column</code> = Cat 3 (the subcategory column)</li></ul>';
 }
 const nf = n => Math.round(n).toLocaleString("en-US");
