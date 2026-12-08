@@ -190,7 +190,7 @@ footer{padding:12px 0 34px;color:var(--ink-mute);font-size:12px}
     <p><b>Sale days</b> is the number of days the article has been on sale in the period: from the day it first had stock (or first sold, if earlier) up to the closing date, both counted. An article that already had stock on the first day of the period gets the whole period. Example: stock arrived 30 days before the closing date and only 1 piece sold gives 30 days and 1 piece, so the average is 1 ÷ 30 per day. The sales period is the last two months up to the closing date; the page header shows its dates and number of days.</p>
     <p><b>New stock is left out.</b> When an article's stock first arrived in the last 7 days (it had no stock before), it has not had time to sell, so it is not listed and not counted in the subcategory totals. The number of days is set by <code>new_stock_days</code> in <code>build_dos_data.py</code>.</p>
     <p><b>Current stock day</b> = stock in system ÷ average daily sales. Average daily sales = sales qty ÷ Sale days; for the subcategory level, Sale days starts from the earliest stock or sale day of that subcategory in the outlet. With no sales the result is Infinity.</p>
-    <p>Each report sheet lists the rows above its threshold (CG above 120 days, LC above 15 days, the others every row), highest first. The dashboard keeps at least the top 50,000 rows of each category, so you can lower a threshold and still see more rows.</p>
+    <p>Each report sheet lists the rows above its threshold (CG above 120 days, LC above 15 days, the others every row). The table and both Excel reports always list the biggest Current Stock in System first (click a column heading to sort the table another way). The dashboard keeps at least the top 50,000 rows of each category, so you can lower a threshold and still see more rows.</p>
   </details>
   <footer id="foot"></footer>
 </main>
@@ -214,7 +214,7 @@ const has = (set,v) => set.size===0 || set.has(v);
 const uniq = a => [...new Set(a)].sort((x,y)=>x.localeCompare(y));
 
 let META, SH=[], OUT=[], ART=[], CATS=[], CATL=[], DEFTH={};
-const S = {level:"cat", sheet:"CG", f:{region:new Set(),district:new Set(),zone:new Set(),outlet:new Set(),cat:new Set(),q:[]}, th:{}, sort:{key:"d",dir:-1}, page:0};
+const S = {level:"cat", sheet:"CG", f:{region:new Set(),district:new Set(),zone:new Set(),outlet:new Set(),cat:new Set(),q:[]}, th:{}, sort:{key:"s",dir:-1}, page:0};
 const DATA = {}, LOAD = {}, ROWC = {}, SORTC = {};
 const PAGE = 100;
 
@@ -266,7 +266,7 @@ async function init(){
   await setLevel(S.level);
 }
 async function setLevel(lv){
-  S.level=lv; S.page=0; S.sort={key:"d",dir:-1};
+  S.level=lv; S.page=0; S.sort={key:"s",dir:-1};
   document.querySelectorAll("#levels .chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.l===lv));
   $("#fQlab").textContent = lv==="art" ? "Article search" : "Category search";
   $("#fQ").placeholder = lv==="art" ? "e.g. 2400818, rice" : "e.g. rice, soap";
@@ -347,9 +347,10 @@ function rowsFor(lv,key){
   }
   const idx=out.subarray(0,m); ROWC[ck]={sig,idx}; return idx;
 }
+// the Excel reports are always listed with the biggest Current Stock in System first (equal stock keeps the highest-days-first order)
+function byStock(D,idx){ return Int32Array.from(idx).sort((x,y)=>D.s[y]-D.s[x]); }
 function sortedIdx(lv,key,idx){
   const D=DATA[lv+"|"+key], sk=S.sort.key, dir=S.sort.dir;
-  if(sk==="d" && dir===-1) return idx;
   const ck=lv+"|"+key+"|"+sk+"|"+dir, ent=SORTC[ck]; if(ent&&ent.src===idx) return ent.out;
   const g = {o:i=>OUT[D.o[i]].code, a:i=>ART[D.a[i]].n, c:i=>CATL[lv==="art"?ART[D.a[i]].ci:D.c[i]]||"", q:i=>D.q[i], s:i=>D.s[i], d:i=>D.d[i], n:i=>D.n[i]}[sk];
   const arr=Array.from(idx), keyv=new Map(); arr.forEach(i=>keyv.set(i,g(i)));
@@ -416,7 +417,7 @@ function filterNote(){
 function buildSpec(lv){
   const art=lv==="art", note=filterNote();
   return {sheets: SH.map(s=>{
-    const D=DATA[lv+"|"+s.key], idx=rowsFor(lv,s.key), th=thr(s.key);
+    const D=DATA[lv+"|"+s.key], idx=byStock(D,rowsFor(lv,s.key)), th=thr(s.key);
     return {
       name:s.name, headerRow: art?10:9,
       summary:["Summary","Outlet-High Stock Days Incident","Level: "+LV[lv].full,"Category: "+s.title,"Sale Date Range: "+dd(META.start)+" - "+dd(META.closing)+" ("+META.days+" days)","Stock Snapshot: Closing stock as of "+dd(META.closing)+(META.new_days ? " (stock received in the last "+META.new_days+" days is left out)" : ""),
