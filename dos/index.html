@@ -56,6 +56,8 @@ header.top{background:linear-gradient(115deg,var(--navy) 0%,#1638a8 55%,#2a62e8 
 .f label{font-size:11px;color:var(--ink-soft);font-weight:500}
 .f input{height:30px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:0 7px;width:100%;font-size:13px}
 .f input:hover{border-color:var(--ink-mute)}
+.f select{height:30px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:0 6px;width:100%;font-size:13px;color:var(--ink);cursor:pointer}
+.f select.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 9%,var(--surface));font-weight:600}
 .btn{height:30px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:6px;cursor:pointer;font-weight:600;font-size:13px}
 .btn:hover{border-color:var(--ink)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -182,6 +184,7 @@ footer{padding:12px 0 34px;color:var(--ink-mute);font-size:12px}
   <div class="row-filters">
     <span id="msHost" class="mshost"></span>
     <div class="f"><label for="fQ" id="fQlab">Category search</label><input id="fQ" placeholder="e.g. rice, 2400818" autocomplete="off"></div>
+    <div class="f"><label for="fInf">Infinity rows (no sales)</label><select id="fInf"><option value="all">Show all rows</option><option value="hide">Hide Infinity</option><option value="only">Only Infinity</option></select></div>
     <button class="btn" id="reset" type="button">Reset filters</button>
   </div>
 </div></div>
@@ -230,9 +233,10 @@ function renderHow(){
   +'<h4>Which rows are listed, and in what order</h4>'
   +'<table><tr><th>Sheet</th><th>Master category</th><th>Report threshold</th></tr>'+pk+'</table><ul>'
   +'<li>Each sheet lists the rows above its threshold, but never fewer than the top <b>'+nf(mr)+'</b> rows by stock days, so you can lower a threshold on the page and still see more rows. The threshold boxes on the page are editable and also change the Excel reports.</li>'
-  +'<li>The table opens on the <b>All</b> tab, which shows all five master categories together with a Master category column (each keeps its own report threshold); the CG, LC, PC, FP and GM &amp; Lifestyle tabs show one master category each. The table opens with the <b>biggest Current stock in system first</b>, and both Excel reports always list the biggest stock first. Click a column heading to sort the table another way.</li></ul>'
+  +'<li>The table opens on the <b>All</b> tab, which shows all five master categories together with a Master category column (each keeps its own report threshold); the CG, LC, PC, FP and GM &amp; Lifestyle tabs show one master category each. The table opens with the <b>biggest Current stock in system first</b>, and both Excel reports always list the biggest stock first. Click a column heading to sort the table another way.</li>'
+  +'<li>The <b>Infinity rows (no sales)</b> filter next to the search box can hide the rows that had no sales in the period (stock day Infinity), or show only those rows. It changes the table, the cards above it and both Excel reports (the sheet then shows a "Filters" line). Reset filters puts it back to Show all rows.</li></ul>'
   +'<h4>Excel downloads</h4><ul>'
-  +'<li>The two buttons build <b>DOS Report - By Category-Outlet.xlsx</b> and <b>DOS Report - By Article-Outlet.xlsx</b> in your browser from the filters you chose (Division, District, Zone, Outlet, Category, search). All five sheets are included, with a <b>Sale Days</b> column at the end.</li>'
+  +'<li>The two buttons build <b>DOS Report - By Category-Outlet.xlsx</b> and <b>DOS Report - By Article-Outlet.xlsx</b> in your browser from the filters you chose (Division, District, Zone, Outlet, Category, search, Infinity rows). All five sheets are included, with a <b>Sale Days</b> column at the end.</li>'
   +'<li>The summary lines at the top of each sheet show the sale date range with its days, the stock snapshot date, the threshold and the stock bar. When filters are on, a "Filters" line is added.</li></ul>'
   +'<h4>Settings (change them, then run update_dashboard.bat)</h4>'
   +'<p>All of these are at the top of <code>build_dos_data.py</code> in the DOSDash folder:</p><ul>'
@@ -251,7 +255,7 @@ const has = (set,v) => set.size===0 || set.has(v);
 const uniq = a => [...new Set(a)].sort((x,y)=>x.localeCompare(y));
 
 let META, SH=[], OUT=[], ART=[], CATS=[], CATL=[], DEFTH={};
-const S = {level:"cat", sheet:"ALL", f:{region:new Set(),district:new Set(),zone:new Set(),outlet:new Set(),cat:new Set(),q:[]}, th:{}, sort:{key:"s",dir:-1}, page:0};
+const S = {level:"cat", sheet:"ALL", f:{region:new Set(),district:new Set(),zone:new Set(),outlet:new Set(),cat:new Set(),q:[]}, th:{}, sort:{key:"s",dir:-1}, inf:"all", page:0};
 const DATA = {}, LOAD = {}, ROWC = {}, SORTC = {};
 const PAGE = 100;
 
@@ -304,10 +308,11 @@ async function init(){
   $("#tabs").innerHTML = [{key:"ALL",name:"All"}].concat(SH).map(s=>'<button class="tab" role="tab" data-k="'+s.key+'" aria-selected="'+(s.key===S.sheet)+'">'+esc(s.name)+'<small></small></button>').join("");
   $("#tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(b){ S.sheet=b.dataset.k; S.page=0; paint(); } });
   buildMS(); syncFilters();
+  $("#fInf").addEventListener("change",e=>{ S.inf=e.target.value; e.target.classList.toggle("on",S.inf!=="all"); S.page=0; paint(); });
   let tm; $("#fQ").addEventListener("input",e=>{ clearTimeout(tm); tm=setTimeout(()=>{ S.f.q=terms(e.target.value); S.page=0; paint(); },250); });
   $("#reset").addEventListener("click",()=>{
     Object.keys(S.f).forEach(k=>{ if(S.f[k] instanceof Set) S.f[k].clear(); else S.f[k]=[]; });
-    SH.forEach(s=>{ S.th[s.key]=DEFTH[s.key]; }); $("#fQ").value=""; S.page=0; syncFilters(); paint();
+    SH.forEach(s=>{ S.th[s.key]=DEFTH[s.key]; }); $("#fQ").value=""; S.inf="all"; $("#fInf").value="all"; $("#fInf").classList.remove("on"); S.page=0; syncFilters(); paint();
   });
   $("#dlCat").addEventListener("click",()=>download("cat"));
   $("#dlArt").addEventListener("click",()=>download("art"));
@@ -382,7 +387,7 @@ function masks(){
 }
 const thr = key => { const v=Number(S.th[key]); return v>0 ? v : 0; };
 const thrSig = key => key==="ALL" ? SH.map(s=>thr(s.key)).join("/") : thr(key);
-function sigOf(lv,key){ const f=S.f; return [lv,key,thrSig(key),[...f.region],[...f.district],[...f.zone],[...f.outlet],[...f.cat],f.q.join("|")].map(x=>Array.isArray(x)?x.join(","):x).join("#"); }
+function sigOf(lv,key){ const f=S.f; return [lv,key,thrSig(key),[...f.region],[...f.district],[...f.zone],[...f.outlet],[...f.cat],f.q.join("|"),S.inf].map(x=>Array.isArray(x)?x.join(","):x).join("#"); }
 function rowsFor(lv,key){
   const D=DATA[lv+"|"+key]; if(!D) return null;
   const sig=sigOf(lv,key), ck=lv+"|"+key; if(ROWC[ck]&&ROWC[ck].sig===sig) return ROWC[ck].idx;
@@ -391,6 +396,8 @@ function rowsFor(lv,key){
     if(!om[D.o[i]]) continue;
     const ci = lv==="art" ? ART[D.a[i]].ci : D.c[i];
     if(ci>=0 && !cm[ci]) continue;
+    if(S.inf==="hide" && D.d[i]===Infinity) continue;
+    if(S.inf==="only" && D.d[i]!==Infinity) continue;
     const t=THS?THS[D.m[i]]:th;
     if(t>0 && D.d[i]<=t) continue;                         // Infinity is always above a threshold
     if(T.length){ const s = lv==="art" ? ART[D.a[i]].s : CATL[ci]; let ok=false; for(const t of T) if(s.includes(t)){ ok=true; break; } if(!ok) continue; }
@@ -471,6 +478,7 @@ function filterNote(){
   const f=S.f, p=[], list=(lab,set)=>{ if(set.size) p.push(lab+": "+(set.size<=4?[...set].join(", "):set.size+" selected")); };
   list("Division",f.region); list("District",f.district); list("Zone",f.zone); list("Outlet",f.outlet); list("Cat 3",f.cat);
   if(f.q.length) p.push((S.level==="art"?"Article":"Category")+" search: "+f.q.join(", "));
+  if(S.inf==="hide") p.push("Infinity rows hidden"); else if(S.inf==="only") p.push("Only Infinity rows (no sales)");
   return p.length ? "Filters: "+p.join(" | ") : "";
 }
 function buildSpec(lv){
