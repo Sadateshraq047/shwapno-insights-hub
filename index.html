@@ -279,7 +279,7 @@
     <div class="section-head">
       <p class="eyebrow">Dashboards &amp; Reports</p>
       <h2>Dashboards</h2>
-      <p>Open a Power BI report, its Excel report on Google Drive or the Fabric login to download tables. Pricing Watch and Receiving Watch are the second-version web dashboards, with an easier view and a download option.</p>
+      <p>Open a Power BI report, its Excel report on Google Drive or the Fabric login to download tables. Pricing Watch, Receiving Watch, Stock Loss Profiling and Days of Stock are the second-version web dashboards, with an easier view and a download option.</p>
     </div>
 
     <div class="grid">
@@ -357,6 +357,40 @@
         </div>
       </article>
 
+      <article class="card v2">
+        <div class="art" aria-hidden="true"><svg viewBox="0 0 520 140" preserveAspectRatio="xMaxYMid slice"><path d="M0 30H520" stroke="currentColor" stroke-opacity=".12"/><path d="M0 60H520" stroke="currentColor" stroke-opacity=".12"/><path d="M0 90H520" stroke="currentColor" stroke-opacity=".12"/><path d="M0 120H520" stroke="currentColor" stroke-opacity=".12"/><rect x="30" y="38" width="20" height="102" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="64" y="56" width="20" height="84" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="98" y="72" width="20" height="68" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="132" y="90" width="20" height="50" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="166" y="104" width="20" height="36" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="200" y="116" width="20" height="24" rx="4" fill="currentColor" fill-opacity=".3"/><circle cx="388" cy="70" r="44" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="7"/><path d="M388 46V88M368 70L388 94L408 70" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3>Stock Loss Profiling</h3>
+            <span class="badge badge-live">New &middot; V2</span>
+          </div>
+          <p>Profiles stock loss by outlet and article, and classifies the distribution type behind each loss as DSD (named supplier) or Centralized, using the real receiving history rather than a lookup table.</p>
+          <div class="tags">
+            <span class="tag">Stock loss</span><span class="tag">DSD vs Centralized</span><span class="tag">Receiving-based</span>
+          </div>
+          <div class="card-links">
+            <a class="primary" href="https://sadateshraq047.github.io/shwapno-StockLoss/" target="_blank" rel="noopener">Open dashboard ↗</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card v2">
+        <div class="art" aria-hidden="true"><svg viewBox="0 0 520 140" preserveAspectRatio="xMaxYMid slice"><path d="M0 30H520" stroke="currentColor" stroke-opacity=".12"/><path d="M0 60H520" stroke="currentColor" stroke-opacity=".12"/><path d="M0 90H520" stroke="currentColor" stroke-opacity=".12"/><path d="M0 120H520" stroke="currentColor" stroke-opacity=".12"/><rect x="30" y="96" width="20" height="44" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="64" y="70" width="20" height="70" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="98" y="110" width="20" height="30" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="132" y="48" width="20" height="92" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="166" y="86" width="20" height="54" rx="4" fill="currentColor" fill-opacity=".3"/><circle cx="388" cy="70" r="44" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="7"/><path d="M388 46V70L410 82" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3>Days of Stock (DOS)</h3>
+            <span class="badge badge-live">New &middot; V2</span>
+          </div>
+          <p>Shows days of stock by article and outlet from live sales and closing stock, with an all-categories view and both DOS Excel reports downloadable straight from the page.</p>
+          <div class="tags">
+            <span class="tag">Days of stock</span><span class="tag">Sale days</span><span class="tag">Excel download</span>
+          </div>
+          <div class="card-links">
+            <a class="primary" href="https://sadateshraq047.github.io/shwapno-insights-hub/dos/" target="_blank" rel="noopener">Open dashboard ↗</a>
+          </div>
+        </div>
+      </article>
+
     </div>
 
   </div>
@@ -397,6 +431,41 @@
 
 <section id="updates">
   <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Dec 21, 2026 &middot; Release note</p>
+      <h2>Stock Loss Profiling &amp; Days of Stock &mdash; Two new V2 dashboards</h2>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1fr;">
+      <article class="card">
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3>See where stock is lost and how long stock is sitting</h3>
+            <span class="badge badge-live">New</span>
+          </div>
+          <p>Two new web dashboards join Pricing Watch and Receiving Watch on the Insights Hub: <b>Stock Loss Profiling</b> and <b>Days of Stock (DOS)</b>. Both open directly in the browser.</p>
+          <p style="margin-top:10px;"><b>Stock Loss Profiling</b></p>
+          <ul style="margin:8px 0 14px 20px;line-height:1.6;">
+            <li><b>Distribution type:</b> Every outlet-article combination is matched against receiving history and classified as <b>DSD</b> (lists the supplier name) or <b>Centralized</b> (Central Distribution Centre). Where no matching receiving row exists, it's flagged <b>Supplier not found</b>.</li>
+            <li><b>Loss metric:</b> Uses the PHY-SAP + Initial quantity and value from the Stock Loss data, counting only negative values as loss.</li>
+            <li><b>Built from:</b> The monthly Stock Loss CSVs combined with receiving data and the DimArticle / DimOutlet dimensions.</li>
+          </ul>
+          <p style="margin-top:10px;"><b>Days of Stock (DOS)</b></p>
+          <ul style="margin:8px 0 14px 20px;line-height:1.6;">
+            <li><b>Sale days:</b> Counted from the date an article got stock through to the closing date, not from its first to its last sale.</li>
+            <li><b>Freshly-arrived stock excluded:</b> Stock that only arrived in the last 7 days is left out of the DOS rows, since it hasn't had time to sell.</li>
+            <li><b>Noise filtered out:</b> Only articles with more than 10 units in stock are listed, so unsaleable quantities of 1&ndash;3 don't flood the report.</li>
+            <li><b>All categories at once:</b> An "All" view shows every master category together, alongside the usual per-category filters.</li>
+            <li><b>Excel downloads:</b> "DOS Report - By Category-Outlet.xlsx" and "DOS Report - By Article-Outlet.xlsx" can be downloaded straight from the page, built from your current filters.</li>
+          </ul>
+          <div class="tags">
+            <span class="tag">Stock Loss Profiling</span><span class="tag">Days of Stock</span><span class="tag">DSD vs Centralized</span><span class="tag">Sale days</span><span class="tag">Excel download</span>
+          </div>
+          <p>On the Insights Hub: open <b>Stock Loss Profiling</b> or <b>Days of Stock (DOS)</b> from the Dashboards section.</p>
+        </div>
+      </article>
+    </div>
+
     <div class="section-head">
       <p class="eyebrow">Dec 7, 2026 &middot; Release note</p>
       <h2>Pricing Watch &amp; Receiving Watch — Incident status lights</h2>
